@@ -143,7 +143,7 @@ type PendingRequest = {
   timer: number;
 };
 
-const selectedMaterialId = 'mat-123';
+let selectedMaterialId = 'material-a';
 const selectedMaterialClass: MaterialClass = 'MeshStandardNodeMaterial';
 
 const frameEl = document.getElementById('tsl-graph-frame');
@@ -192,6 +192,7 @@ function makeRequestId() {
 }
 
 function postToEditor(message: HostMessage) {
+	console.log( 'Posting message to editor:', message, 'with origin', editorOrigin);
   iframe.contentWindow?.postMessage(message, editorOrigin);
 }
 
@@ -489,6 +490,7 @@ function schedulePersistGraph() {
 }
 
 window.addEventListener('message', async (event: MessageEvent) => {
+	console.log('Received message:', event.data, 'from', event.origin);
   if (event.origin !== editorOrigin) return;
   if (!isEditorMessage(event.data)) return;
 
@@ -559,4 +561,32 @@ window.addEventListener('message', async (event: MessageEvent) => {
 const applyMaterialBtn = document.getElementById("apply-material");
 applyMaterialBtn?.addEventListener("click", () => {
   applyRootMaterialLock()
-})
+});
+
+const materialABtn = document.getElementById("material-a");
+const materialBBtn = document.getElementById("material-b");
+
+async function switchMaterial(newId: string) {
+  selectedMaterialId = newId;
+  const saved = loadGraphFromStorage(selectedMaterialId);
+
+  try {
+    if (saved !== null) {
+      await commandLoad({ graphData: saved });
+      console.log('Loaded graph from localStorage:', selectedMaterialId);
+    } else {
+      await applyRootMaterialLock();
+      console.log('No saved graph for', selectedMaterialId, 'applied root material lock');
+    }
+
+    const schema = await getUniformSchema();
+    updateUniformCache(schema.uniforms);
+    renderUniformUI(schema.uniforms);
+    await refreshCodePanel();
+  } catch (err) {
+    console.error(`Failed to switch to material ${newId}:`, err);
+  }
+}
+
+materialABtn?.addEventListener("click", () => switchMaterial('material-a'));
+materialBBtn?.addEventListener("click", () => switchMaterial('material-b'));
